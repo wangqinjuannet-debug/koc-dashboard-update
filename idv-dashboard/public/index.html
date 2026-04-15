@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>第五人格 - KOC营销数据看板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ============ 基础重置 ============ */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Microsoft YaHei', sans-serif;
+    background: #0f0f23;
+    color: #e0e0e0;
+    min-height: 100vh;
+}
+a { color: #64b5f6; text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ============ 顶部导航 ============ */
+.header {
+    background: linear-gradient(135deg, #1a1a3e 0%, #2d1b4e 100%);
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid #6c3fc5;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.header h1 { font-size: 20px; color: #bb86fc; }
+.main-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+.nav-btn {
+    padding: 8px 16px;
+    border: 1px solid #444;
+    background: #1e1e3a;
+    color: #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+}
+.nav-btn:hover { background: #2a2a5a; color: #fff; }
+.nav-btn.active { background: #6c3fc5; color: #fff; border-color: #6c3fc5; }
+
+/* ============ 页面容器 ============ */
+.page { display: none; padding: 24px; max-width: 1400px; margin: 0 auto; }
+.page.active { display: block; }
+
+/* ============ 数据卡片 ============ */
+.cards-row { display: flex; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+.card {
+    background: linear-gradient(135deg, #1e1e3a, #252550);
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 20px;
+    flex: 1;
+    min-width: 200px;
+}
+.card-title { font-size: 12px; color: #999; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 1px; }
+.card-value { font-size: 28px; font-weight: 700; color: #fff; }
+.card-change { font-size: 13px; margin-top: 6px; }
+.card-change.up { color: #4caf50; }
+.card-change.down { color: #f44336; }
+.card-change.neutral { color: #999; }
+
+/* ============ 表单元素 ============ */
+.form-row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 20px; }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-group label { font-size: 12px; color: #aaa; }
+.form-group input, .form-group select {
+    padding: 10px 14px;
+    border: 1px solid #444;
+    background: #1e1e3a;
+    color: #fff;
+    border-radius: 6px;
+    font-size: 14px;
+    outline: none;
+}
+.form-group input:focus, .form-group select:focus { border-color: #6c3fc5; }
+
+.btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.2s;
+}
+.btn-youtube { background: #c4302b; color: #fff; }
+.btn-youtube:hover { background: #e53935; }
+.btn-tiktok { background: #25f4ee; color: #000; }
+.btn-tiktok:hover { background: #5ff7f1; }
+.btn-primary { background: #6c3fc5; color: #fff; }
+.btn-primary:hover { background: #7e57c2; }
+.btn-secondary { background: #333; color: #ccc; }
+.btn-secondary:hover { background: #444; color: #fff; }
+.btn-export { background: #2e7d32; color: #fff; }
+.btn-export:hover { background: #43a047; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ============ 表格 ============ */
+.table-container { overflow-x: auto; margin-top: 16px; }
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+th {
+    background: #1a1a3e;
+    padding: 12px 10px;
+    text-align: left;
+    color: #bb86fc;
+    font-weight: 600;
+    border-bottom: 2px solid #6c3fc5;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+th:hover { background: #252550; }
+th .sort-arrow { margin-left: 4px; font-size: 10px; }
+td {
+    padding: 10px;
+    border-bottom: 1px solid #2a2a4a;
+    max-width: 250px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+tr:hover { background: rgba(108, 63, 197, 0.1); }
+
+/* ============ 图表区域 ============ */
+.charts-row { display: flex; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
+.chart-box {
+    background: #1e1e3a;
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 20px;
+    flex: 1;
+    min-width: 300px;
+}
+.chart-box h3 { color: #bb86fc; margin-bottom: 12px; font-size: 15px; }
+
+/* ============ 子导航标签 ============ */
+.sub-tabs { display: flex; gap: 4px; margin-bottom: 16px; }
+.sub-tab {
+    padding: 6px 16px;
+    background: #1e1e3a;
+    border: 1px solid #444;
+    border-radius: 20px;
+    color: #aaa;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+}
+.sub-tab:hover { color: #fff; border-color: #666; }
+.sub-tab.active { background: #6c3fc5; color: #fff; border-color: #6c3fc5; }
+
+/* ============ 加载动画 ============ */
+.loading {
+    display: none;
+    text-align: center;
+    padding: 40px;
+    color: #bb86fc;
+}
+.loading.show { display: block; }
+.spinner {
+    border: 3px solid #333;
+    border-top: 3px solid #bb86fc;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ============ 提示信息 ============ */
+.toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 12px 24px;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 14px;
+    z-index: 9999;
+    animation: slideIn 0.3s ease;
+    max-width: 400px;
+}
+.toast.success { background: #2e7d32; }
+.toast.error { background: #c62828; }
+.toast.info { background: #1565c0; }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* ============ TikTok上传区域 ============ */
+.upload-zone {
+    border: 2px dashed #444;
+    border-radius: 12px;
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin: 16px 0;
+}
+.upload-zone:hover { border-color: #6c3fc5; background: rgba(108,63,197,0.05); }
+.upload-zone.drag-over { border-color: #bb86fc; background: rgba(108,63,197,0.1); }
+
+/* ============ 分页 ============ */
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+}
+.pagination button {
+    padding: 6px 12px;
+    background: #1e1e3a;
+    border: 1px solid #444;
+    color: #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.pagination button:hover { background: #2a2a5a; }
+.pagination button.active { background: #6c3fc5; border-color: #6c3fc5; color: #fff; }
+.pagination button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* ============ KOC详情页 ============ */
+.koc-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+.koc-list-item {
+    background: #1e1e3a;
+    border: 1px solid #333;
+    border-radius: 8px;
+    padding: 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.koc-list-item:hover { border-color: #6c3fc5; background: #252550; }
+.koc-list-item .koc-name { font-weight: 600; color: #bb86fc; margin-bottom: 4px; }
+.koc-list-item .koc-platform { font-size: 12px; color: #888; }
+
+.koc-detail-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+.back-btn {
+    padding: 8px 16px;
+    background: #333;
+    border: 1px solid #555;
+    color: #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.back-btn:hover { background: #444; color: #fff; }
+
+/* ============ 响应式 ============ */
+@media (max-width: 768px) {
+    .header { flex-direction: column; align-items: flex-start; }
+    .cards-row { flex-direction: column; }
+    .charts-row { flex-direction: column; }
+    .form-row { flex-direction: column; }
+}
+
+/* ============ CPM表格 ============ */
+.cpm-table {
+    margin-top: 16px;
+}
+.cpm-table table {
+    width: auto;
+}
+.cpm-table td, .cpm-table th {
+    padding: 12px 24px;
+}
+
+/* ============ Top榜单 ============ */
+.top-section {
+    background: #1e1e3a;
+    border: 1px solid #333;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+.top-section h3 {
+    color: #bb86fc;
+    margin-bottom: 12px;
+    font-size: 16px;
+}
+.top-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #2a2a4a;
+}
+.top-item:last-child { border-bottom: none; }
+.top-rank {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+.top-rank.gold { background: #ffd700; color: #000; }
+.top-rank.silver { background: #c0c0c0; color: #000; }
+.top-rank.bronze { background: #cd7f32; color: #fff; }
+.top-rank.normal { background: #333; color: #ccc; }
+.top-info { flex: 1; min-width: 0; }
+.top-info .top-title {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.top-info .top-author { font-size: 12px; color: #888; }
+.top-views { font-weight: 600; color: #ffd700; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<!-- ============ 顶部导航 ============ -->
+<header class="header">
+    <h1>🎭 第五人格 KOC 营销数据看板</h1>
+    <nav class="main-nav">
+        <button class="nav-btn active" data-page="crawl">📥 数据爬取</button>
+        <button class="nav-btn" data-page="overview">📊 数据总览</button>
+        <button class="nav-btn" data-page="koc">👥 KOC看板</button>
+        <button class="nav-btn" data-page="koc-detail">📋 KOC详情</button>
+        <button class="nav-btn" data-page="top">🏆 Top榜单</button>
+    </nav>
+</header>
+
+<!-- ============ 数据爬取页面 ============ -->
+<div id="page-crawl" class="page active">
+    <h2 style="margin-bottom:16px; color:#bb86fc;">🔍 视频数据爬取</h2>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>搜索标签 / 关键词</label>
+            <input type="text" id="searchTag" placeholder="例如: IdentityV" value="IdentityV" style="width:220px;">
+        </div>
+        <div class="form-group">
+            <label>开始日期</label>
+            <input type="date" id="startDate">
+        </div>
+        <div class="form-group">
+            <label>结束日期</label>
+            <input type="date" id="endDate">
+        </div>
+        <button class="btn btn-youtube" id="btnYoutube" onclick="crawlYouTube()">▶ 爬取 YouTube</button>
+        <button class="btn btn-tiktok" id="btnTiktok" onclick="document.getElementById('tiktokSection').style.display='block'">♪ 导入 TikTok</button>
+    </div>
+
+    <!-- TikTok导入区域 -->
+    <div id="tiktokSection" style="display:none; margin-bottom:20px;">
+        <div style="background:#1e1e3a; border:1px solid #333; border-radius:12px; padding:20px;">
+            <h3 style="color:#25f4ee; margin-bottom:12px;">TikTok 数据导入</h3>
+            <p style="font-size:13px; color:#999; margin-bottom:12px;">
+                TikTok 没有公开API，请导入 CSV/JSON 文件。<br>
+                CSV列名参考: videoUrl, publishDate, title, description, views, likes, comments, shares, favorites, authorId, authorFollowers
+            </p>
+            <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                <p style="font-size:16px; margin-bottom:8px;">📂 点击选择文件或将文件拖拽到此处</p>
+                <p style="font-size:12px; color:#888;">支持 CSV 和 JSON 格式</p>
+            </div>
+            <input type="file" id="fileInput" accept=".csv,.json" style="display:none" onchange="handleTikTokFile(event)">
+        </div>
+    </div>
+
+    <div class="loading" id="crawlLoading">
+        <div class="spinner"></div>
+        <p id="crawlStatus">正在爬取数据，请稍候...</p>
+    </div>
+
+    <!-- 数据统计与操作 -->
+    <div id="dataActions" style="display:none; margin-bottom:16px;">
+        <div class="cards-row">
+            <div class="card">
+                <div class="card-title">已采集视频总数</div>
+                <div class="card-value" id="totalVideosCount">0</div>
+            </div>
+            <div class="card">
+                <div class="card-title">YouTube 视频数</div>
+                <div class="card-value" id="ytCount">0</div>
+            </div>
+            <div class="card">
+                <div class="card-title">TikTok 视频数</div>
+                <div class="card-value" id="ttCount">0</div>
+            </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-export" onclick="exportCSV()">📥 导出 CSV</button>
+            <button class="btn btn-secondary" onclick="clearAllData()">🗑 清空数据</button>
+        </div>
+    </div>
+
+    <!-- 数据表格 -->
+    <div class="table-container" id="rawTableContainer" style="display:none;">
+        <table id="rawTable">
+            <thead>
+                <tr>
+                    <th onclick="sortRawTable('title')">标题 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('platform')">平台 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('video_type')">类型 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('publish_date')">发布日期 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('views')">播放量 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('likes')">点赞数 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('comments')">评论数 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('shares')">转发数 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('favorites')">收藏数 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('engagement_rate')">互动率 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('author_id')">作者 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortRawTable('author_followers')">粉丝数 <span class="sort-arrow">↕</span></th>
+                </tr>
+            </thead>
+            <tbody id="rawTableBody"></tbody>
+        </table>
+    </div>
+    <div class="pagination" id="rawPagination"></div>
+</div>
+
+<!-- ============ 数据总览页面 ============ -->
+<div id="page-overview" class="page">
+    <h2 style="margin-bottom:16px; color:#bb86fc;">📊 数据总览</h2>
+
+    <div class="sub-tabs">
+        <button class="sub-tab active" data-subtab="weekly" onclick="switchOverviewTab('weekly')">📅 周度</button>
+        <button class="sub-tab" data-subtab="monthly" onclick="switchOverviewTab('monthly')">📆 月度</button>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>选择时间段</label>
+            <select id="overviewPeriod" onchange="renderOverview()"></select>
+        </div>
+    </div>
+
+    <!-- 总数据卡片 -->
+    <div class="cards-row" id="overviewCards">
+        <div class="card">
+            <div class="card-title">总播放量</div>
+            <div class="card-value" id="ovTotalViews">0</div>
+            <div class="card-change neutral" id="ovViewsChange">暂无环比数据</div>
+        </div>
+        <div class="card">
+            <div class="card-title">总视频数</div>
+            <div class="card-value" id="ovTotalVideos">0</div>
+            <div class="card-change neutral" id="ovVideosChange">暂无环比数据</div>
+        </div>
+        <div class="card">
+            <div class="card-title">投稿人数</div>
+            <div class="card-value" id="ovTotalAuthors">0</div>
+            <div class="card-change neutral" id="ovAuthorsChange">暂无环比数据</div>
+        </div>
+    </div>
+
+    <!-- CPM -->
+    <div class="chart-box cpm-table" style="margin-bottom:24px;">
+        <h3>💰 CPM 数据（每千次播放成本参考）</h3>
+        <p style="font-size:12px; color:#888; margin-bottom:12px;">CPM = 按投稿类型汇总的平均互动率</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>投稿类型</th>
+                    <th>视频数</th>
+                    <th>总播放量</th>
+                    <th>总互动量</th>
+                    <th>平均互动率</th>
+                </tr>
+            </thead>
+            <tbody id="cpmTableBody"></tbody>
+        </table>
+    </div>
+
+    <!-- 饼图 -->
+    <div class="charts-row">
+        <div class="chart-box">
+            <h3>📊 各平台投稿数占比</h3>
+            <canvas id="chartPostShare"></canvas>
+        </div>
+        <div class="chart-box">
+            <h3>📊 各平台播放量占比</h3>
+            <canvas id="chartViewShare"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- ============ KOC看板页面 ============ -->
+<div id="page-koc" class="page">
+    <h2 style="margin-bottom:16px; color:#bb86fc;">👥 KOC 看板</h2>
+
+    <div class="sub-tabs">
+        <button class="sub-tab active" data-subtab="koc-weekly" onclick="switchKocTab('weekly')">📅 周度</button>
+        <button class="sub-tab" data-subtab="koc-monthly" onclick="switchKocTab('monthly')">📆 月度</button>
+    </div>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>选择时间段</label>
+            <select id="kocPeriod" onchange="renderKocBoard()"></select>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table id="kocTable">
+            <thead>
+                <tr>
+                    <th onclick="sortKocTable('author_id')">作者ID <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortKocTable('platform')">平台 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortKocTable('videoCount')">投稿数 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortKocTable('videoCountChange')">投稿数环比 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortKocTable('totalViews')">播放量 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortKocTable('viewsChange')">播放量环比 <span class="sort-arrow">↕</span></th>
+                    <th onclick="sortKocTable('author_followers')">粉丝数 <span class="sort-arrow">↕</span></th>
+                    <th>主页链接</th>
+                </tr>
+            </thead>
+            <tbody id="kocTableBody"></tbody>
+        </table>
+    </div>
+    <div class="pagination" id="kocPagination"></div>
+</div>
+
+<!-- ============ KOC详情页面 ============ -->
+<div id="page-koc-detail" class="page">
+    <!-- KOC列表视图 -->
+    <div id="kocListView">
+        <h2 style="margin-bottom:16px; color:#bb86fc;">📋 KOC 详情列表</h2>
+        <p style="color:#999; margin-bottom:12px;">点击任意 KOC 查看详细数据</p>
+        <div class="form-group" style="margin-bottom:16px;">
+            <input type="text" id="kocSearchInput" placeholder="搜索 KOC 名称..." oninput="filterKocList()" style="width:300px;">
+        </div>
+        <div class="koc-list" id="kocListGrid"></div>
+    </div>
+
+    <!-- KOC详情视图 -->
+    <div id="kocDetailView" style="display:none;">
+        <div class="koc-detail-header">
+            <button class="back-btn" onclick="showKocList()">← 返回列表</button>
+            <h2 id="kocDetailName" style="color:#bb86fc;"></h2>
+            <a id="kocDetailLink" href="#" target="_blank" style="font-size:13px;">查看主页 ↗</a>
+        </div>
+
+        <div class="cards-row">
+            <div class="card">
+                <div class="card-title">总投稿数</div>
+                <div class="card-value" id="kocDetailPosts">0</div>
+            </div>
+            <div class="card">
+                <div class="card-title">总播放量</div>
+                <div class="card-value" id="kocDetailViews">0</div>
+            </div>
+            <div class="card">
+                <div class="card-title">平均互动率</div>
+                <div class="card-value" id="kocDetailER">0%</div>
+            </div>
+            <div class="card">
+                <div class="card-title">粉丝数</div>
+                <div class="card-value" id="kocDetailFollowers">0</div>
+            </div>
+        </div>
+
+        <div class="chart-box" style="margin-bottom:20px;">
+            <h3>📈 视频发布趋势</h3>
+            <canvas id="kocDetailChart"></canvas>
+        </div>
+
+        <h3 style="color:#bb86fc; margin-bottom:12px;">视频列表</h3>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>标题</th>
+                        <th>平台</th>
+                        <th>发布日期</th>
+                        <th>播放量</th>
+                        <th>点赞数</th>
+                        <th>评论数</th>
+                        <th>互动率</th>
+                    </tr>
+                </thead>
+                <tbody id="kocDetailTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ============ Top榜单页面 ============ -->
+<div id="page-top" class="page">
+    <h2 style="margin-bottom:16px; color:#bb86fc;">🏆 Top 榜单</h2>
+
+    <div class="form-row">
+        <div class="form-group">
+            <label>选择时间段</label>
+            <select id="topPeriod" onchange="renderTopCharts()">
+                <option value="all">全部时间</option>
+            </select>
+        </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+        <div class="top-section">
+            <h3>🔴 TikTok 播放量 Top 10</h3>
+            <div id="topTiktok"></div>
+        </div>
+        <div class="top-section">
+            <h3>▶️ YouTube 播放量 Top 10</h3>
+            <div id="topYoutube"></div>
+        </div>
+    </div>
+
+    <div class="top-section" style="margin-top:20px;">
+        <h3>👑 KOC 总播放量 Top 10</h3>
+        <div id="topKoc"></div>
+    </div>
+</div>
+
+<!-- ============ JavaScript 逻辑 ============ -->
+<script>
+// ==================== 全局状态 ====================
+let allVideos = []; // 所有视频数据
+let rawSortKey = '';
+let rawSortAsc = true;
+let rawPage = 1;
+const rawPerPage = 50;
+
+let kocSortKey = 'totalViews';
+let kocSortAsc = false;
+let kocPage = 1;
+const kocPerPage = 30;
+
+let overviewTabMode = 'weekly'; // weekly | monthly
+let kocTabMode = 'weekly';
+
+let chartPostShare = null;
+let chartViewShare = null;
+let kocDetailChart = null;
+
+// ==================== 初始化 ====================
+document.addEventListener('DOMContentLoaded', () => {
+    // 设置默认日期
+    const today = new Date();
+    const thirtyDaysAgo = new Date(today);
+    thirtyDaysAgo.setDate(today.getDate() - 30);
+    document.getElementById('endDate').value = formatDate(today);
+    document.getElementById('startDate').value = formatDate(thirtyDaysAgo);
+
+    // 导航切换
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('page-' + btn.dataset.page).classList.add('active');
+
+            if (btn.dataset.page === 'overview') initOverview();
+            if (btn.dataset.page === 'koc') initKocBoard();
+            if (btn.dataset.page === 'koc-detail') initKocDetail();
+            if (btn.dataset.page === 'top') renderTopCharts();
+        });
+    });
+
+    // 拖拽上传
+    const zone = document.getElementById('uploadZone');
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        if (e.dataTransfer.files.length > 0) {
+            handleTikTokFileObj(e.dataTransfer.files[0]);
+        }
+    });
+
+    // 从本地存储恢复数据
+    const saved = localStorage.getItem('idv_videos');
+    if (saved) {
+        try {
+            allVideos = JSON.parse(saved);
+            updateDataDisplay();
+            showToast(`已从本地恢复 ${allVideos.length} 条数据`, 'info');
+        } catch(e) {}
+    }
+});
+
+// ==================== 工具函数 ====================
+function formatDate(date) {
+    return date.toISOString().split('T')[0];
+}
+
+function formatNumber(n) {
+    if (n === undefined || n === null) return '0';
+    if (n >= 1000000000) return (n/1000000000).toFixed(1) + 'B';
+    if (n >= 1000000) return (n/1000000).toFixed(1) + 'M';
+    if (n >= 1000) return (n/1000).toFixed(1) + 'K';
+    return n.toString();
+}
+
+function showToast(msg, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+function saveData() {
+    try {
+        localStorage.setItem('idv_videos', JSON.stringify(allVideos));
+    } catch(e) {
+        console.warn('本地存储已满，无法保存');
+    }
+}
+
+function getChangeLabel(current, previous) {
+    if (previous === 0 && current === 0) return { text: '持平', cls: 'neutral' };
+    if (previous === 0) return { text: '+∞', cls: 'up' };
+    const pct = ((current - previous) / previous * 100).toFixed(1);
+    if (pct > 0) return { text: '↑ ' + pct + '%', cls: 'up' };
+    if (pct < 0) return { text: '↓ ' + Math.abs(pct) + '%', cls: 'down' };
+    return { text: '持平', cls: 'neutral' };
+}
+
+// ==================== YouTube 爬取 ====================
+async function crawlYouTube() {
+    const tag = document.getElementById('searchTag').value.trim();
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+
+    if (!tag) return showToast('请输入搜索标签', 'error');
+    if (!startDate || !endDate) return showToast('请选择日期范围', 'error');
+
+    const btn = document.getElementById('btnYoutube');
+    btn.disabled = true;
+    btn.textContent = '⏳ 爬取中...';
+    document.getElementById('crawlLoading').classList.add('show');
+    document.getElementById('crawlStatus').textContent = '正在从 YouTube 爬取数据，请稍候...';
+
+    try {
+        const resp = await fetch('/api/youtube-search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tag, startDate, endDate })
+        });
+        const result = await resp.json();
+
+        if (result.success) {
+            // 去重合并
+            const existingUrls = new Set(allVideos.map(v => v.video_url));
+            const newVideos = result.data.filter(v => !existingUrls.has(v.video_url));
+            allVideos = allVideos.concat(newVideos);
+            saveData();
+            updateDataDisplay();
+            showToast(`成功爬取 ${result.count} 条YouTube数据，新增 ${newVideos.length} 条`, 'success');
+        } else {
+            showToast('爬取失败: ' + result.error, 'error');
+        }
+    } catch (e) {
+        showToast('请求失败: ' + e.message, 'error');
+    }
+
+    btn.disabled = false;
+    btn.textContent = '▶ 爬取 YouTube';
+    document.getElementById('crawlLoading').classList.remove('show');
+}
+
+// ==================== TikTok 导入 ====================
+function handleTikTokFile(event) {
+    const file = event.target.files[0];
+    if (file) handleTikTokFileObj(file);
+}
+
+function handleTikTokFileObj(file) {
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+        let data;
+        const tag = document.getElementById('searchTag').value.trim();
+
+        if (file.name.endsWith('.json')) {
+            try { data = JSON.parse(e.target.result); } catch(err) {
+                return showToast('JSON解析失败', 'error');
+            }
+            if (!Array.isArray(data)) data = [data];
+        } else {
+            // CSV 解析
+            data = parseCSV(e.target.result);
+        }
+
+        if (!data || data.length === 0) return showToast('未读取到数据', 'error');
+
+        document.getElementById('crawlLoading').classList.add('show');
+        document.getElementById('crawlStatus').textContent = '正在处理 TikTok 数据...';
+
+        try {
+            const resp = await fetch('/api/tiktok-import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data, tag })
+            });
+            const result = await resp.json();
+            if (result.success) {
+                const existingUrls = new Set(allVideos.map(v => v.video_url));
+                const newVideos = result.data.filter(v => v.video_url && !existingUrls.has(v.video_url));
+                allVideos = allVideos.concat(newVideos);
+                saveData();
+                updateDataDisplay();
+                showToast(`成功导入 ${result.count} 条TikTok数据，新增 ${newVideos.length} 条`, 'success');
+            } else {
+                showToast('导入失败: ' + result.error, 'error');
+            }
+        } catch(err) {
+            showToast('导入请求失败: ' + err.message, 'error');
+        }
+
+        document.getElementById('crawlLoading').classList.remove('show');
+    };
+    reader.readAsText(file);
+}
+
+function parseCSV(text) {
+    const lines = text.split('\n').filter(l => l.trim());
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
+    const data = [];
+    for (let i = 1; i < lines.length; i++) {
+        const vals = lines[i].match(/(".*?"|[^",]+|(?<=,)(?=,))/g) || lines[i].split(',');
+        const obj = {};
+        headers.forEach((h, idx) => {
+            obj[h] = (vals[idx] || '').trim().replace(/^"|"$/g, '');
+        });
+        data.push(obj);
+    }
+    return data;
+}
+
+// ==================== 数据显示更新 ====================
+function updateDataDisplay() {
+    const ytVideos = allVideos.filter(v => v.platform === 'YouTube');
+    const ttVideos = allVideos.filter(v => v.platform === 'TikTok');
+
+    document.getElementById('totalVideosCount').textContent = allVideos.length;
+    document.getElementById('ytCount').textContent = ytVideos.length;
+    document.getElementById('ttCount').textContent = ttVideos.length;
+
+    document.getElementById('dataActions').style.display = allVideos.length > 0 ? 'block' : 'none';
+    document.getElementById('rawTableContainer').style.display = allVideos.length > 0 ? 'block' : 'none';
+
+    renderRawTable();
+}
+
+// ==================== 原始数据表格 ====================
+function renderRawTable() {
+    let data = [...allVideos];
+    if (rawSortKey) {
+        data.sort((a, b) => {
+            let va = a[rawSortKey], vb = b[rawSortKey];
+            if (typeof va === 'number') return rawSortAsc ? va - vb : vb - va;
+            return rawSortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+        });
+    }
+
+    const totalPages = Math.ceil(data.length / rawPerPage);
+    if (rawPage > totalPages) rawPage = totalPages || 1;
+    const start = (rawPage - 1) * rawPerPage;
+    const pageData = data.slice(start, start + rawPerPage);
+
+    const tbody = document.getElementById('rawTableBody');
+    tbody.innerHTML = pageData.map(v => `<tr>
+        <td><a href="${v.video_url}" target="_blank" title="${v.title}">${(v.title||'').substring(0,40)}${(v.title||'').length>40?'...':''}</a></td>
+        <td>${v.platform}</td>
+        <td>${v.video_type}</td>
+        <td>${v.publish_date}</td>
+        <td>${formatNumber(v.views)}</td>
+        <td>${formatNumber(v.likes)}</td>
+        <td>${formatNumber(v.comments)}</td>
+        <td>${formatNumber(v.shares)}</td>
+        <td>${formatNumber(v.favorites)}</td>
+        <td>${(v.engagement_rate * 100).toFixed(2)}%</td>
+        <td><a href="${v.author_url}" target="_blank">${v.author_id}</a></td>
+        <td>${formatNumber(v.author_followers)}</td>
+    </tr>`).join('');
+
+    renderPagination('rawPagination', rawPage, totalPages, (p) => { rawPage = p; renderRawTable(); });
+}
+
+function sortRawTable(key) {
+    if (rawSortKey === key) rawSortAsc = !rawSortAsc;
+    else { rawSortKey = key; rawSortAsc = true; }
+    rawPage = 1;
+    renderRawTable();
+}
+
+// ==================== 通用分页 ====================
+function renderPagination(containerId, current, total, onClick) {
+    const container = document.getElementById(containerId);
+    if (total <= 1) { container.innerHTML = ''; return; }
+
+    let html = `<button ${current<=1?'disabled':''} onclick="void(0)">上一页</button>`;
+    const maxShow = 5;
+    let startP = Math.max(1, current - 2);
+    let endP = Math.min(total, startP + maxShow - 1);
+    if (endP - startP < maxShow - 1) startP = Math.max(1, endP - maxShow + 1);
+
+    for (let p = startP; p <= endP; p++) {
+        html += `<button class="${p===current?'active':''}">${p}</button>`;
+    }
+    html += `<button ${current>=total?'disabled':''}>下一页</button>`;
+    html += `<span style="color:#888; font-size:12px; margin-left:8px;">共 ${total} 页</span>`;
+
+    container.innerHTML = html;
+    const buttons = container.querySelectorAll('button');
+    buttons[0].addEventListener('click', () => { if(current > 1) onClick(current - 1); });
+    buttons[buttons.length - 1].addEventListener('click', () => { if(current < total) onClick(current + 1); });
+    for (let i = 1; i < buttons.length - 1; i++) {
+        const pageNum = startP + i - 1;
+        buttons[i].addEventListener('click', () => onClick(pageNum));
+    }
+}
+
+// ==================== 导出 CSV ====================
+function exportCSV() {
+    if (allVideos.length === 0) return showToast('暂无数据可导出', 'error');
+
+    const headers = ['视频URL','平台','视频类型','发布日期','标题','描述','播放量','点赞数','评论数','转发数','收藏数','作者ID','作者主页链接','作者粉丝数','互动率'];
+    const keys = ['video_url','platform','video_type','publish_date','title','description','views','likes','comments','shares','favorites','author_id','author_url','author_followers','engagement_rate'];
+
+    let csv = '\uFEFF' + headers.join(',') + '\n';
+    allVideos.forEach(v => {
+        csv += keys.map(k => {
+            let val = v[k] || '';
+            if (k === 'engagement_rate') val = (val * 100).toFixed(2) + '%';
+            return '"' + String(val).replace(/"/g, '""') + '"';
+        }).join(',') + '\n';
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'idv_koc_data_' + formatDate(new Date()) + '.csv';
+    link.click();
+    showToast('CSV文件已下载', 'success');
+}
+
+function clearAllData() {
+    if (confirm('确定要清空所有数据吗？此操作不可恢复。')) {
+        allVideos = [];
+        localStorage.removeItem('idv_videos');
+        updateDataDisplay();
+        showToast('所有数据已清空', 'info');
+    }
+}
+
+// ==================== 周度/月度时间工具 ====================
+function getWeeks() {
+    if (allVideos.length === 0) return [];
+    const dates = allVideos.map(v => new Date(v.publish_date)).filter(d => !isNaN(d));
+    if (dates.length === 0) return [];
+    const minDate = new Date(Math.min(...dates));
+    const maxDate = new Date(Math.max(...dates));
+
+    // 找到第一个周一
+    const firstMonday = new Date(minDate);
+    firstMonday.setDate(firstMonday.getDate() - ((firstMonday.getDay() + 6) % 7));
+
+    const weeks = [];
+    let current = new Date(firstMonday);
+    while (current <= maxDate) {
+        const weekStart = new Date(current);
+        const weekEnd = new Date(current);
+        weekEnd.setDate(weekEnd.getDate() + 6);
+        weeks.push({
+            label: `${formatDate(weekStart)} ~ ${formatDate(weekEnd)}`,
+            start: formatDate(weekStart),
+            end: formatDate(weekEnd),
+        });
+        current.setDate(current.getDate() + 7);
+    }
+    return weeks.reverse();
+}
+
+function getMonths() {
+    if (allVideos.length === 0) return [];
+    const dates = allVideos.map(v => new Date(v.publish_date)).filter(d => !isNaN(d));
+    if (dates.length === 0) return [];
+    const minDate = new Date(Math.min(...dates));
+    const maxDate = new Date(Math.max(...dates));
+
+    const months = [];
+    let current = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
+    while (current <= maxDate) {
+        const y = current.getFullYear();
+        const m = current.getMonth();
+        const lastDay = new Date(y, m + 1, 0).getDate();
+        months.push({
+            label: `${y}年${m+1}月`,
+            start: `${y}-${String(m+1).padStart(2,'0')}-01`,
+            end: `${y}-${String(m+1).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`,
+        });
+        current.setMonth(current.getMonth() + 1);
+    }
+    return months.reverse();
+}
+
+function filterByPeriod(videos, start, end) {
+    return videos.filter(v => v.publish_date >= start && v.publish_date <= end);
+}
+
+function getPreviousPeriod(periods, currentIdx) {
+    if (currentIdx + 1 < periods.length) return periods[currentIdx + 1];
+    return null;
+}
+
+// ==================== 数据总览 ====================
+function initOverview() {
+    populateOverviewPeriods();
+    renderOverview();
+}
+
+function switchOverviewTab(mode) {
+    overviewTabMode = mode;
+    document.querySelectorAll('#page-overview .sub-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector(`#page-overview .sub-tab[data-subtab="${mode === 'weekly' ? 'weekly' : 'monthly'}"]`).classList.add('active');
+    populateOverviewPeriods();
+    renderOverview();
+}
+
+function populateOverviewPeriods() {
+    const select = document.getElementById('overviewPeriod');
+    const periods = overviewTabMode === 'weekly' ? getWeeks() : getMonths();
+    select.innerHTML = periods.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
+}
+
+function renderOverview() {
+    const periods = overviewTabMode === 'weekly' ? getWeeks() : getMonths();
+    if (periods.length === 0) return;
+
+    const select = document.getElementById('overviewPeriod');
+    const idx = parseInt(select.value) || 0;
+    const period = periods[idx];
+    const prevPeriod = getPreviousPeriod(periods, idx);
+
+    const current = filterByPeriod(allVideos, period.start, period.end);
+    const prev = prevPeriod ? filterByPeriod(allVideos, prevPeriod.start, prevPeriod.end) : [];
+
+    // 总数据卡片
+    const curViews = current.reduce((s, v) => s + v.views, 0);
+    const prevViews = prev.reduce((s, v) => s + v.views, 0);
+    const curCount = current.length;
+    const prevCount = prev.length;
+    const curAuthors = new Set(current.map(v => v.author_id)).size;
+    const prevAuthors = new Set(prev.map(v => v.author_id)).size;
+
+    document.getElementById('ovTotalViews').textContent = formatNumber(curViews);
+    document.getElementById('ovTotalVideos').textContent = curCount;
+    document.getElementById('ovTotalAuthors').textContent = curAuthors;
+
+    const vc = getChangeLabel(curViews, prevViews);
+    document.getElementById('ovViewsChange').textContent = prevPeriod ? `环比: ${vc.text}` : '暂无环比数据';
+    document.getElementById('ovViewsChange').className = 'card-change ' + (prevPeriod ? vc.cls : 'neutral');
+
+    const vcc = getChangeLabel(curCount, prevCount);
+    document.getElementById('ovVideosChange').textContent = prevPeriod ? `环比: ${vcc.text}` : '暂无环比数据';
+    document.getElementById('ovVideosChange').className = 'card-change ' + (prevPeriod ? vcc.cls : 'neutral');
+
+    const ac = getChangeLabel(curAuthors, prevAuthors);
+    document.getElementById('ovAuthorsChange').textContent = prevPeriod ? `环比: ${ac.text}` : '暂无环比数据';
+    document.getElementById('ovAuthorsChange').className = 'card-change ' + (prevPeriod ? ac.cls : 'neutral');
+
+    // CPM 表格
+    const categories = [
+        { label: 'TikTok', filter: v => v.platform === 'TikTok' },
+        { label: 'YouTube 短视频', filter: v => v.platform === 'YouTube' && v.video_type === 'Short' },
+        { label: 'YouTube 长视频', filter: v => v.platform === 'YouTube' && v.video_type === 'Long' },
+    ];
+
+    document.getElementById('cpmTableBody').innerHTML = categories.map(cat => {
+        const vids = current.filter(cat.filter);
+        const totalV = vids.reduce((s, v) => s + v.views, 0);
+        const totalInteract = vids.reduce((s, v) => s + v.likes + v.comments + v.shares + v.favorites, 0);
+        const avgER = totalV > 0 ? (totalInteract / totalV * 100).toFixed(2) : '0.00';
+        return `<tr>
+            <td>${cat.label}</td>
+            <td>${vids.length}</td>
+            <td>${formatNumber(totalV)}</td>
+            <td>${formatNumber(totalInteract)}</td>
+            <td>${avgER}%</td>
+        </tr>`;
+    }).join('');
+
+    // 饼图
+    const ttPosts = current.filter(v => v.platform === 'TikTok').length;
+    const ytPosts = current.filter(v => v.platform === 'YouTube').length;
+    const ttViews = current.filter(v => v.platform === 'TikTok').reduce((s, v) => s + v.views, 0);
+    const ytViews2 = current.filter(v => v.platform === 'YouTube').reduce((s, v) => s + v.views, 0);
+
+    renderPieChart('chartPostShare', chartPostShare, '投稿数占比',
+        ['TikTok', 'YouTube'], [ttPosts, ytPosts], ['#25f4ee', '#c4302b']);
+    renderPieChart('chartViewShare', chartViewShare, '播放量占比',
+        ['TikTok', 'YouTube'], [ttViews, ytViews2], ['#25f4ee', '#c4302b']);
+}
+
+function renderPieChart(canvasId, chartRef, title, labels, data, colors) {
+    const canvas = document.getElementById(canvasId);
+    if (chartRef) chartRef.destroy();
+
+    const newChart = new Chart(canvas, {
+        type: 'doughnut',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: data,
+                backgroundColor: colors,
+                borderWidth: 0,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom', labels: { color: '#ccc' } },
+                tooltip: {
+                    callbacks: {
+                        label: function(ctx) {
+                            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                            const pct = total > 0 ? (ctx.raw / total * 100).toFixed(1) : 0;
+                            return `${ctx.label}: ${formatNumber(ctx.raw)} (${pct}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    if (canvasId === 'chartPostShare') chartPostShare = newChart;
+    if (canvasId === 'chartViewShare') chartViewShare = newChart;
+}
+
+// ==================== KOC 看板 ====================
+function initKocBoard() {
+    populateKocPeriods();
+    renderKocBoard();
+}
+
+function switchKocTab(mode) {
+    kocTabMode = mode;
+    document.querySelectorAll('#page-koc .sub-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector(`#page-koc .sub-tab[data-subtab="koc-${mode}"]`).classList.add('active');
+    populateKocPeriods();
+    renderKocBoard();
+}
+
+function populateKocPeriods() {
+    const select = document.getElementById('kocPeriod');
+    const periods = kocTabMode === 'weekly' ? getWeeks() : getMonths();
+    select.innerHTML = periods.map((p, i) => `<option value="${i}">${p.label}</option>`).join('');
+}
+
+function renderKocBoard() {
+    const periods = kocTabMode === 'weekly' ? getWeeks() : getMonths();
+    if (periods.length === 0) {
+        document.getElementById('kocTableBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:#888;">暂无数据</td></tr>';
+        return;
+    }
+
+    const select = document.getElementById('kocPeriod');
+    const idx = parseInt(select.value) || 0;
+    const period = periods[idx];
+    const prevPeriod = getPreviousPeriod(periods, idx);
+
+    const current = filterByPeriod(allVideos, period.start, period.end);
+    const prev = prevPeriod ? filterByPeriod(allVideos, prevPeriod.start, prevPeriod.end) : [];
+
+    // 按作者汇总
+    const authorMap = {};
+    current.forEach(v => {
+        if (!authorMap[v.author_id]) {
+            authorMap[v.author_id] = {
+                author_id: v.author_id,
+                author_url: v.author_url,
+                platform: v.author_url.includes('youtube') ? 'YouTube' :
+                          v.author_url.includes('tiktok') ? 'TikTok' : v.platform,
+                videoCount: 0,
+                totalViews: 0,
+                author_followers: v.author_followers,
+            };
+        }
+        authorMap[v.author_id].videoCount++;
+        authorMap[v.author_id].totalViews += v.views;
+        if (v.author_followers > authorMap[v.author_id].author_followers) {
+            authorMap[v.author_id].author_followers = v.author_followers;
+        }
+    });
+
+    // 上期数据
+    const prevMap = {};
+    prev.forEach(v => {
+        if (!prevMap[v.author_id]) prevMap[v.author_id] = { videoCount: 0, totalViews: 0 };
+        prevMap[v.author_id].videoCount++;
+        prevMap[v.author_id].totalViews += v.views;
+    });
+
+    let kocList = Object.values(authorMap).map(a => {
+        const pa = prevMap[a.author_id] || { videoCount: 0, totalViews: 0 };
+        return {
+            ...a,
+            videoCountChange: getChangeLabel(a.videoCount, pa.videoCount),
+            viewsChange: getChangeLabel(a.totalViews, pa.totalViews),
+            videoCountChangeVal: pa.videoCount > 0 ? (a.videoCount - pa.videoCount) / pa.videoCount : (a.videoCount > 0 ? 1 : 0),
+            viewsChangeVal: pa.totalViews > 0 ? (a.totalViews - pa.totalViews) / pa.totalViews : (a.totalViews > 0 ? 1 : 0),
+        };
+    });
+
+    // 排序
+    kocList.sort((a, b) => {
+        let va = a[kocSortKey], vb = b[kocSortKey];
+        if (kocSortKey === 'videoCountChange') { va = a.videoCountChangeVal; vb = b.videoCountChangeVal; }
+        if (kocSortKey === 'viewsChange') { va = a.viewsChangeVal; vb = b.viewsChangeVal; }
+        if (typeof va === 'number') return kocSortAsc ? va - vb : vb - va;
+        return kocSortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+    });
+
+    const totalPages = Math.ceil(kocList.length / kocPerPage);
+    if (kocPage > totalPages) kocPage = totalPages || 1;
+    const start = (kocPage - 1) * kocPerPage;
+    const pageData = kocList.slice(start, start + kocPerPage);
+
+    document.getElementById('kocTableBody').innerHTML = pageData.map(a => `<tr>
+        <td><a href="javascript:void(0)" onclick="showKocDetail('${a.author_id.replace(/'/g, "\\'")}')">${a.author_id}</a></td>
+        <td>${a.platform}</td>
+        <td>${a.videoCount}</td>
+        <td class="${a.videoCountChange.cls}">${prevPeriod ? a.videoCountChange.text : '-'}</td>
+        <td>${formatNumber(a.totalViews)}</td>
+        <td class="${a.viewsChange.cls}">${prevPeriod ? a.viewsChange.text : '-'}</td>
+        <td>${formatNumber(a.author_followers)}</td>
+        <td><a href="${a.author_url}" target="_blank">访问主页 ↗</a></td>
+    </tr>`).join('');
+
+    renderPagination('kocPagination', kocPage, totalPages, (p) => { kocPage = p; renderKocBoard(); });
+}
+
+function sortKocTable(key) {
+    if (kocSortKey === key) kocSortAsc = !kocSortAsc;
+    else { kocSortKey = key; kocSortAsc = key === 'author_id'; }
+    kocPage = 1;
+    renderKocBoard();
+}
+
+// ==================== KOC 详情 ====================
+function initKocDetail() {
+    renderKocListGrid();
+}
+
+function renderKocListGrid() {
+    const authors = {};
+    allVideos.forEach(v => {
+        if (!authors[v.author_id]) {
+            authors[v.author_id] = {
+                id: v.author_id,
+                url: v.author_url,
+                platform: v.author_url.includes('youtube') ? 'YouTube' :
+                          v.author_url.includes('tiktok') ? 'TikTok' : v.platform,
+                count: 0,
+            };
+        }
+        authors[v.author_id].count++;
+    });
+
+    const list = Object.values(authors).sort((a, b) => b.count - a.count);
+    const search = (document.getElementById('kocSearchInput').value || '').toLowerCase();
+    const filtered = search ? list.filter(a => a.id.toLowerCase().includes(search)) : list;
+
+    document.getElementById('kocListGrid').innerHTML = filtered.map(a => `
+        <div class="koc-list-item" onclick="showKocDetail('${a.id.replace(/'/g, "\\'")}')">
+            <div class="koc-name">${a.id}</div>
+            <div class="koc-platform">${a.platform} · ${a.count} 个视频</div>
+        </div>
+    `).join('');
+}
+
+function filterKocList() {
+    renderKocListGrid();
+}
+
+function showKocDetail(authorId) {
+    // 切换到KOC详情页面
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelector('.nav-btn[data-page="koc-detail"]').classList.add('active');
+    document.getElementById('page-koc-detail').classList.add('active');
+
+    document.getElementById('kocListView').style.display = 'none';
+    document.getElementById('kocDetailView').style.display = 'block';
+
+    const videos = allVideos.filter(v => v.author_id === authorId);
+    if (videos.length === 0) return;
+
+    const authorUrl = videos[0].author_url;
+    document.getElementById('kocDetailName').textContent = authorId;
+    document.getElementById('kocDetailLink').href = authorUrl;
+
+    const totalPosts = videos.length;
+    const totalViews = videos.reduce((s, v) => s + v.views, 0);
+    const avgER = videos.reduce((s, v) => s + v.engagement_rate, 0) / videos.length;
+    const followers = Math.max(...videos.map(v => v.author_followers));
+
+    document.getElementById('kocDetailPosts').textContent = totalPosts;
+    document.getElementById('kocDetailViews').textContent = formatNumber(totalViews);
+    document.getElementById('kocDetailER').textContent = (avgER * 100).toFixed(2) + '%';
+    document.getElementById('kocDetailFollowers').textContent = formatNumber(followers);
+
+    // 视频列表
+    const sorted = [...videos].sort((a, b) => b.publish_date.localeCompare(a.publish_date));
+    document.getElementById('kocDetailTableBody').innerHTML = sorted.map(v => `<tr>
+        <td><a href="${v.video_url}" target="_blank">${(v.title||'').substring(0,50)}</a></td>
+        <td>${v.platform}</td>
+        <td>${v.publish_date}</td>
+        <td>${formatNumber(v.views)}</td>
+        <td>${formatNumber(v.likes)}</td>
+        <td>${formatNumber(v.comments)}</td>
+        <td>${(v.engagement_rate * 100).toFixed(2)}%</td>
+    </tr>`).join('');
+
+    // 图表 - 按日期汇总
+    const dateMap = {};
+    videos.forEach(v => {
+        if (!dateMap[v.publish_date]) dateMap[v.publish_date] = { posts: 0, views: 0 };
+        dateMap[v.publish_date].posts++;
+        dateMap[v.publish_date].views += v.views;
+    });
+
+    const dateLabels = Object.keys(dateMap).sort();
+    const postsData = dateLabels.map(d => dateMap[d].posts);
+    const viewsData = dateLabels.map(d => dateMap[d].views);
+
+    if (kocDetailChart) kocDetailChart.destroy();
+    kocDetailChart = new Chart(document.getElementById('kocDetailChart'), {
+        type: 'bar',
+        data: {
+            labels: dateLabels,
+            datasets: [
+                {
+                    label: '投稿数',
+                    data: postsData,
+                    backgroundColor: '#bb86fc',
+                    yAxisID: 'y',
+                },
+                {
+                    label: '播放量',
+                    data: viewsData,
+                    type: 'line',
+                    borderColor: '#ffd700',
+                    backgroundColor: 'rgba(255,215,0,0.1)',
+                    yAxisID: 'y1',
+                    tension: 0.3,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: { position: 'left', ticks: { color: '#ccc' }, grid: { color: '#333' }, title: { display: true, text: '投稿数', color: '#ccc' } },
+                y1: { position: 'right', ticks: { color: '#ffd700' }, grid: { display: false }, title: { display: true, text: '播放量', color: '#ffd700' } },
+                x: { ticks: { color: '#ccc', maxRotation: 45 }, grid: { color: '#222' } },
+            },
+            plugins: { legend: { labels: { color: '#ccc' } } }
+        }
+    });
+}
+
+function showKocList() {
+    document.getElementById('kocListView').style.display = 'block';
+    document.getElementById('kocDetailView').style.display = 'none';
+    renderKocListGrid();
+}
+
+// ==================== Top 榜单 ====================
+function renderTopCharts() {
+    // 简单使用全部数据
+    const ttVideos = [...allVideos].filter(v => v.platform === 'TikTok').sort((a, b) => b.views - a.views).slice(0, 10);
+    const ytVideos = [...allVideos].filter(v => v.platform === 'YouTube').sort((a, b) => b.views - a.views).slice(0, 10);
+
+    // KOC Top
+    const authorMap = {};
+    allVideos.forEach(v => {
+        if (!authorMap[v.author_id]) authorMap[v.author_id] = { id: v.author_id, url: v.author_url, totalViews: 0, platform: v.platform };
+        authorMap[v.author_id].totalViews += v.views;
+    });
+    const topKoc = Object.values(authorMap).sort((a, b) => b.totalViews - a.totalViews).slice(0, 10);
+
+    document.getElementById('topTiktok').innerHTML = renderTopList(ttVideos.map(v => ({
+        title: v.title,
+        subtitle: v.author_id,
+        views: v.views,
+        url: v.video_url,
+    })));
+
+    document.getElementById('topYoutube').innerHTML = renderTopList(ytVideos.map(v => ({
+        title: v.title,
+        subtitle: v.author_id,
+        views: v.views,
+        url: v.video_url,
+    })));
+
+    document.getElementById('topKoc').innerHTML = renderTopList(topKoc.map(k => ({
+        title: k.id,
+        subtitle: k.platform,
+        views: k.totalViews,
+        url: k.url,
+    })));
+}
+
+function renderTopList(items) {
+    if (items.length === 0) return '<p style="color:#888; padding:20px;">暂无数据</p>';
+
+    return items.map((item, i) => {
+        const rankClass = i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : 'normal';
+        return `<div class="top-item">
+            <div class="top-rank ${rankClass}">${i + 1}</div>
+            <div class="top-info">
+                <div class="top-title"><a href="${item.url}" target="_blank">${(item.title||'').substring(0,60)}</a></div>
+                <div class="top-author">${item.subtitle}</div>
+            </div>
+            <div class="top-views">${formatNumber(item.views)} 播放</div>
+        </div>`;
+    }).join('');
+}
+</script>
+</body>
+</html>
